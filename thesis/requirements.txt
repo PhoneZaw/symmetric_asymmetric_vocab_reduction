@@ -1,0 +1,11 @@
+torch
+transformers
+datasets
+sentencepiece
+accelerate
+sacrebleu
+numpy
+tokenizers
+matplotlib
+scikit-learn
+tqdm

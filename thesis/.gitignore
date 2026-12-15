@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+results/
+models/**
+!models/.gitkeep
+third_party/
+.venv/
+.DS_Store

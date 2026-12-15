@@ -1,32 +1,53 @@
-# Vocabulary Reduction for Multilingual Translation Models
+# Vocabulary Reduction for mBART-50 Translation
 
-This repository provides reproducible notebooks for **vocabulary reduction** — a model compression technique that shrinks multilingual translation models by retaining only the subword tokens relevant to a target language pair. We demonstrate the method on [mBART-50](https://huggingface.co/facebook/mbart-large-50-many-to-many-mmt) for **English → Myanmar** translation.
+Code for compressing [mBART-50](https://huggingface.co/facebook/mbart-large-50-many-to-many-mmt) by vocabulary reduction: keeping only the subword tokens a language pair needs and remapping the embedding and LM-head rows. The main pair is English → Myanmar.
 
-## Overview
+The repository holds two versions of the work. Each folder is the exact code behind one publication, so use the folder that matches the results you want to reproduce.
 
-Multilingual translation models like mBART-50 carry a 250k-token shared vocabulary covering 50 languages. When deploying for a single language pair, most of those tokens are never used, yet they consume substantial memory in the embedding matrix and LM head. Vocabulary reduction removes unused tokens and remaps the model's embedding layers, yielding a compact model with far fewer parameters and lower VRAM usage — while preserving translation quality after a short post fine-tuning stage.
+| Folder | Publication | What it contains |
+|--------|-------------|------------------|
+| [`conference_paper/`](conference_paper/) | *Symmetric and Asymmetric Vocabulary Compression for English–Myanmar Translation* (conference paper) | Jupyter notebooks, English → Myanmar: baseline, symmetric, asymmetric and modular reduction, the decoder vocabulary-size ablation (Table V) and the cross-lingual NLI retention analysis (Table VI). Results: [`conference_paper/results.md`](conference_paper/results.md). |
+| [`thesis/`](thesis/) | *Symmetric and Asymmetric Vocabulary Reduction for English-Myanmar Translation* (master's thesis) | The `VocabReduction` Python package and scripts. Adds significance tests and three seeds, Myanmar syllable-level metrics, the frequency-threshold sweep, English → Thai and English → German, a second dataset (ALT), error analysis and encoder/decoder widening. Results: [`thesis/results.md`](thesis/results.md). |
 
-## Reference Baseline
+Each folder has its own README with setup and run instructions:
 
-Before applying any vocabulary reduction, we reproduce the **unmodified mBART-50 baseline** and its fine-tuned counterpart on the myXNLI English→Myanmar corpus. The fine-tuned checkpoint it produces (`./mbart-large-50-m2m-ft`) is also the input to the `ft_then_prune` pipelines in the symmetric and asymmetric notebooks.
+- [`conference_paper/README.md`](conference_paper/README.md)
+- [`thesis/README.md`](thesis/README.md)
 
-| Notebook | Description |
-|----------|-------------|
-| `Baseline_mBART.ipynb` | Loads the pretrained mBART-50, fine-tunes it on 100k myXNLI pairs, and evaluates both variants (BLEU / ChrF++ / TER and efficiency). Reference point for all reduction ratios reported in the other notebooks. |
+## Highlights
 
-## Reduction Approaches
+English → Myanmar, threshold 10⁻⁶, after post fine-tuning (thesis Tables 5.2 and 5.5; the conference paper reports the same BLEU and parameter counts):
 
-We explore three complementary approaches:
+| Model | BLEU | Parameters | Vocabulary | GPU speedup |
+|---|---|---|---|---|
+| mBART-50 fine-tuned (baseline) | 26.90 | 610.88M | 250,054 | – |
+| Symmetric, pruned after fine-tuning | 26.90 | 383.34M | 27,845 | 1.68× |
+| Asymmetric | 22.02 | 395.43M | 26,133 (src) + 6,762 (tgt) | 1.75× |
 
-| Approach | Notebook | Description |
-|----------|----------|-------------|
-| **Symmetric** | `Symmetric_Reduction.ipynb` | Builds a single shared bilingual vocabulary using the element-wise maximum of per-language token frequencies |
-| **Asymmetric** | `Asymmetric_Reduction.ipynb` | Builds separate source (encoder) and target (decoder + LM head) vocabularies, breaking the shared-embedding design |
-| **Modular** | `Symmetric_Modular.ipynb` | Packages the base model and language-pair tokenizers separately for multi-pair deployment |
+- Symmetric pruning removes 89% of the vocabulary and 37.2% of the parameters with no significant loss in BLEU or TER.
+- Asymmetric pruning is a little faster but loses 4.88 BLEU on Myanmar. The thesis traces this to the encoder vocabulary: keeping English and Myanmar tokens on the encoder recovers 26.94 BLEU (thesis Table 5.20).
+- Decoder vocabulary size, not total parameter count, drives latency (paper Table V, thesis Table 5.9).
+- A Hindi-trained NLI model keeps its zero-shot Myanmar accuracy after its vocabulary is cut to English–Myanmar (paper Table VI, thesis Table A.1).
 
-## Additional Analyses
+## Why the two folders report different numbers
 
-| Notebook | Description |
-|----------|-------------|
-| `Cross_Lingual_Transfer_Analysis.ipynb` | Checks whether task knowledge (NLI) acquired by fine-tuning in a high-resource pivot language (Hindi) survives after the pivot-language vocabulary is removed |
-| `Decoder_Vocab_Size_Ablation.ipynb` | Isolates the effect of decoder vocabulary size on translation quality and latency by shrinking only the decoder embedding and LM head while keeping the encoder vocabulary fixed |
+The thesis is an improved version of the conference paper. BLEU is unchanged, but the thesis recalculates TER and chrF++ on Myanmar syllables (segmented with myWord), adds extra evaluations (significance tests, three seeds, more language pairs and datasets), and re-measures latency with warm-up and 16 timed blocks for more reliable results. Each folder reproduces its own publication.
+
+## Repository layout
+
+```
+README.md              this file
+LICENSE                MIT, covers both folders
+conference_paper/      notebooks behind the conference paper, results.md
+thesis/                VocabReduction package and scripts behind the thesis, results.md
+  VocabReduction/      library: data, models, metrics, builders
+  scripts/             build, evaluate and analysis commands
+```
+
+## Acknowledgements
+
+Myanmar syllable segmentation in `thesis/` uses [myWord](https://github.com/ye-kyaw-thu/myWord) by Ye Kyaw Thu, which is downloaded separately and not included here.
+
+## License
+
+MIT. See [LICENSE](LICENSE).

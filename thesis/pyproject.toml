@@ -1,0 +1,25 @@
+[project]
+name = "VocabReduction"
+version = "1.0.0"
+description = "Vocabulary reduction and evaluation for mBART-50 translation."
+requires-python = ">=3.10"
+dependencies = [
+  "torch",
+  "transformers",
+  "datasets",
+  "sentencepiece",
+  "accelerate",
+  "sacrebleu",
+  "numpy",
+  "tokenizers",
+  "matplotlib",
+  "scikit-learn",
+  "tqdm",
+]
+
+[tool.setuptools.packages.find]
+include = ["VocabReduction*"]
+
+[build-system]
+requires = ["setuptools"]
+build-backend = "setuptools.build_meta"
